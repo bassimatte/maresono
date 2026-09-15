@@ -1157,8 +1157,6 @@
       if (iosKeepAliveTimer) { clearInterval(iosKeepAliveTimer); iosKeepAliveTimer = null; }
     }
     let lastFrameTime = 0;
-    let precachedPreview = null;
-    let precaching = false;
     let paramChanged = false;
     let playbackSessionId = null;
     let playbackAbortController = null;
@@ -1441,6 +1439,7 @@
     }
 
     const STREAM_CHUNK_SECONDS = 25; // chunk length for continuous playback
+    const INITIAL_CHUNK_SECONDS = 5; // quick start; server renders larger chunks in bounded blocks
 
     function createPreviewSessionId() {
       if (window.crypto && typeof window.crypto.randomUUID === 'function') {
@@ -1589,27 +1588,14 @@
         await ensureAudioGraph();
         const requestedModel = modelSelect.value;
         const requestedIntensity = Number(intensitySlider.value);
-        const cachedMatches = precachedPreview
-          && precachedPreview.model === requestedModel
-          && Math.abs(precachedPreview.intensity - requestedIntensity) <= 0.005;
         playbackAbortController = new AbortController();
 
-        // Continue the pre-cached session when its parameters still match.
-        let decoded;
-        if (cachedMatches) {
-          decoded = precachedPreview.buffer;
-          playbackSessionId = precachedPreview.sessionId;
-          nextChunkIndex = 1;
-        } else {
-          if (precachedPreview) closePreviewSession(precachedPreview.sessionId);
-          playbackSessionId = createPreviewSessionId();
-          nextChunkIndex = 0;
-          decoded = await fetchChunk(
-            reserveNextChunk(15),
-            playbackAbortController.signal
-          );
-        }
-        precachedPreview = null;
+        playbackSessionId = createPreviewSessionId();
+        nextChunkIndex = 0;
+        const decoded = await fetchChunk(
+          reserveNextChunk(INITIAL_CHUNK_SECONDS),
+          playbackAbortController.signal
+        );
         const token = playbackToken + 1;
         playbackToken = token;
         isPlaying = true;
@@ -1932,7 +1918,6 @@
     window.addEventListener('resize', resizeWaveCanvas);
     window.addEventListener('beforeunload', () => {
       hardStopPlayback(true);
-      if (precachedPreview) closePreviewSession(precachedPreview.sessionId, true);
       if (animationFrame) cancelAnimationFrame(animationFrame);
     });
 
@@ -1943,18 +1928,6 @@
     loadModels().then(() => {
       appliedModel = modelSelect.value;
       appliedIntensity = Number(intensitySlider.value);
-      // Pre-cache a short starter chunk once models are loaded
-      if (modelSelect.value) {
-        precaching = true;
-        const model = modelSelect.value;
-        const intensity = Number(intensitySlider.value);
-        const sessionId = createPreviewSessionId();
-        const request = { sessionId, chunkIndex: 0, shortDuration: 15, model, intensity };
-        ensureAudioGraph().then(() => fetchChunk(request)).then((buf) => {
-          precachedPreview = { buffer: buf, sessionId, model, intensity };
-          precaching = false;
-        }).catch(() => { precaching = false; });
-      }
     });
 
     // Info modal

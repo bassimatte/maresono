@@ -1,7 +1,11 @@
 import unittest
 import wave
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
+import tempfile
+import threading
+import time
 from uuid import uuid4
 
 import numpy as np
@@ -161,6 +165,87 @@ class SoundPipelineTests(unittest.TestCase):
             html,
         )
         self.assertIn("gain.gain.setValueAtTime(1, startTime);", html)
+
+    def test_server_synthesizes_long_requests_in_bounded_blocks(self):
+        class RecordingSynthesizer:
+            def __init__(self):
+                self.durations = []
+
+            def synthesize(self, duration, sr, **_kwargs):
+                self.durations.append(duration)
+                return np.zeros((int(duration * sr), 2), dtype=np.float32)
+
+        synthesizer = RecordingSynthesizer()
+        audio, sr = web_server._render_audio(
+            "unused.npz", 12.25, 0.25, synthesizer=synthesizer
+        )
+
+        self.assertEqual(sr, 44_100)
+        self.assertEqual(audio.shape, (int(12.25 * sr), 2))
+        self.assertEqual(synthesizer.durations, [5.0, 5.0, 2.25])
+
+    def test_server_serializes_synthesis_blocks(self):
+        active = 0
+        maximum_active = 0
+        counter_lock = threading.Lock()
+
+        class ObservedSynthesizer:
+            def synthesize(self, duration, sr, **_kwargs):
+                nonlocal active, maximum_active
+                with counter_lock:
+                    active += 1
+                    maximum_active = max(maximum_active, active)
+                time.sleep(0.03)
+                with counter_lock:
+                    active -= 1
+                return np.zeros((int(duration * sr), 2), dtype=np.float32)
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            futures = [
+                executor.submit(
+                    web_server._render_audio,
+                    "unused.npz",
+                    0.1,
+                    0.25,
+                    False,
+                    ObservedSynthesizer(),
+                )
+                for _ in range(2)
+            ]
+            for future in futures:
+                future.result()
+
+        self.assertEqual(maximum_active, 1)
+
+    def test_web_export_is_written_to_a_temporary_file(self):
+        request = web_server.RenderRequest(
+            model="Onda Lunga.npz",
+            duration=0.1,
+            intensity=0.25,
+        )
+        export_path, filename = web_server._render_export_to_file(request)
+        try:
+            self.assertEqual(
+                export_path.parent.resolve(),
+                Path(tempfile.gettempdir()).resolve(),
+            )
+            self.assertTrue(export_path.exists())
+            self.assertTrue(filename.endswith(".wav"))
+            with wave.open(str(export_path), "rb") as export_wav:
+                self.assertEqual(export_wav.getframerate(), 44_100)
+                self.assertEqual(export_wav.getnchannels(), 2)
+                self.assertEqual(export_wav.getnframes(), 4_410)
+        finally:
+            web_server._delete_export_file(export_path)
+        self.assertFalse(export_path.exists())
+
+    def test_browser_does_not_render_audio_during_page_load(self):
+        html = Path("engine/static/index.html").read_text(encoding="utf-8")
+
+        self.assertNotIn("precachedPreview", html)
+        self.assertNotIn("precaching", html)
+        self.assertIn("const INITIAL_CHUNK_SECONDS = 5;", html)
+        self.assertIn("reserveNextChunk(INITIAL_CHUNK_SECONDS)", html)
 
 
 if __name__ == "__main__":

@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager, suppress
+import ctypes
 import io
 import os
 import re
+import sys
+import tempfile
 import threading
 import time
 from datetime import datetime
@@ -12,13 +15,15 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
+import numpy as np
 import soundfile as sf
 
 try:
     from fastapi import FastAPI, HTTPException
     from fastapi.middleware.cors import CORSMiddleware
-    from fastapi.responses import FileResponse, Response, StreamingResponse
+    from fastapi.responses import FileResponse, Response
     from pydantic import BaseModel, Field
+    from starlette.background import BackgroundTask
     import uvicorn
 except ImportError as exc:
     raise ImportError(
@@ -40,6 +45,7 @@ _PREVIEW_SECONDS = 30.0
 _PREVIEW_SESSION_TTL = 15 * 60.0
 _PREVIEW_CLEANUP_INTERVAL = 60.0
 _MAX_PREVIEW_SESSIONS = 8
+_SYNTHESIS_BLOCK_SECONDS = 5.0
 
 _EXPORTS_DIR.mkdir(exist_ok=True)
 
@@ -67,6 +73,21 @@ class _PreviewSession:
 
 _preview_sessions: dict[str, _PreviewSession] = {}
 _preview_sessions_lock = threading.Lock()
+_synthesis_lock = threading.Lock()
+
+
+def _trim_process_memory() -> bool:
+    """Return released native heap pages to Linux after large audio renders."""
+    if not sys.platform.startswith("linux"):
+        return False
+    try:
+        libc = ctypes.CDLL("libc.so.6")
+        malloc_trim = libc.malloc_trim
+        malloc_trim.argtypes = [ctypes.c_size_t]
+        malloc_trim.restype = ctypes.c_int
+        return bool(malloc_trim(0))
+    except (AttributeError, OSError):
+        return False
 
 
 def _cleanup_expired_preview_sessions(now: float | None = None) -> int:
@@ -79,6 +100,8 @@ def _cleanup_expired_preview_sessions(now: float | None = None) -> int:
         ]
         for key in expired:
             _preview_sessions.pop(key, None)
+    if expired:
+        _trim_process_memory()
     return len(expired)
 
 
@@ -86,7 +109,10 @@ def _close_preview_session(session_id: str) -> bool:
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", session_id):
         raise HTTPException(status_code=400, detail="Invalid preview session ID.")
     with _preview_sessions_lock:
-        return _preview_sessions.pop(session_id, None) is not None
+        removed = _preview_sessions.pop(session_id, None) is not None
+    if removed:
+        _trim_process_memory()
+    return removed
 
 
 async def _preview_session_cleanup_loop() -> None:
@@ -165,14 +191,74 @@ def _render_audio(filename: str, duration: float, intensity: float, fast: bool =
         model = _load_learned_model(filename)
         synthesizer = SpectralSynthesizer(model)
     sr = 22050 if fast else config.SAMPLE_RATE
-    audio = synthesizer.synthesize(
-        duration=duration,
-        sr=sr,
-        stereo=True,
-        intensity=intensity,
-        fast=fast,
-    )
+    total_samples = int(duration * sr)
+    block_samples = max(1, int(_SYNTHESIS_BLOCK_SECONDS * sr))
+    audio = None
+    offset = 0
+    while offset < total_samples:
+        current_samples = min(block_samples, total_samples - offset)
+        with _synthesis_lock:
+            block = synthesizer.synthesize(
+                duration=current_samples / sr,
+                sr=sr,
+                stereo=True,
+                intensity=intensity,
+                fast=fast,
+            )
+        if audio is None:
+            audio = np.empty((total_samples, block.shape[1]), dtype=block.dtype)
+        audio[offset:offset + current_samples] = block
+        offset += current_samples
+    if audio is None:
+        raise ValueError("Audio duration produced no samples.")
     return audio, sr
+
+
+def _render_export_to_file(request: RenderRequest) -> tuple[Path, str]:
+    model = _load_learned_model(request.model)
+    synthesizer = SpectralSynthesizer(model)
+    sr = config.SAMPLE_RATE
+    total_samples = int(request.duration * sr)
+    block_samples = max(1, int(_SYNTHESIS_BLOCK_SECONDS * sr))
+    filename = _export_filename(request.model, request.duration, request.intensity)
+    handle = tempfile.NamedTemporaryFile(prefix="maresono-", suffix=".wav", delete=False)
+    export_path = Path(handle.name)
+    handle.close()
+
+    try:
+        with sf.SoundFile(
+            export_path,
+            mode="w",
+            samplerate=sr,
+            channels=2,
+            format="WAV",
+            subtype=config.BIT_DEPTH,
+        ) as output:
+            offset = 0
+            while offset < total_samples:
+                current_samples = min(block_samples, total_samples - offset)
+                with _synthesis_lock:
+                    block = synthesizer.synthesize(
+                        duration=current_samples / sr,
+                        sr=sr,
+                        stereo=True,
+                        intensity=request.intensity,
+                        fast=False,
+                    )
+                output.write(block)
+                offset += current_samples
+                del block
+        _trim_process_memory()
+        return export_path, filename
+    except BaseException:
+        export_path.unlink(missing_ok=True)
+        _trim_process_memory()
+        raise
+
+
+def _delete_export_file(path: Path) -> None:
+    path.unlink(missing_ok=True)
+    _trim_process_memory()
 
 
 def _get_preview_session(request: RenderRequest) -> _PreviewSession:
@@ -296,17 +382,19 @@ def list_models():
 
 @app.post("/api/render")
 async def render_audio(request: RenderRequest):
-    buffer, filename = await asyncio.to_thread(_render_package, request, preview=False)
-    return StreamingResponse(
-        buffer,
+    export_path, filename = await asyncio.to_thread(_render_export_to_file, request)
+    return FileResponse(
+        export_path,
         media_type="audio/wav",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        filename=filename,
+        background=BackgroundTask(_delete_export_file, export_path),
     )
 
 
 @app.post("/api/preview")
 async def preview_audio(request: RenderRequest):
     wav, filename = await asyncio.to_thread(_render_package, request, preview=True)
+    await asyncio.to_thread(_trim_process_memory)
     return Response(
         content=wav,
         media_type="audio/wav",
