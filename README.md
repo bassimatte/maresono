@@ -29,7 +29,8 @@ browser synthesis engine and the four learned models. A Web Worker continuously
 generates the stereo signal and an AudioWorklet plays it on HTTPS or localhost.
 Exports render a new take in a separate worker at 44.1 kHz, stereo, 16-bit PCM.
 The 30-, 60-, and 120-minute exports use temporary browser storage to keep
-memory use bounded. Browser storage must be available for these durations.
+memory use bounded. If a browser limits storage in a private window, use a
+regular window for long exports.
 The public player downloads static assets and has no Railway dependency.
 
 To run the static player locally and check the browser audio engine:
