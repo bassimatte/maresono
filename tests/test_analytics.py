@@ -9,9 +9,6 @@ class AnalyticsTests(unittest.TestCase):
         cls.static_html = Path("engine/static/index.html").read_text(encoding="utf-8")
         cls.docs_html = Path("docs/index.html").read_text(encoding="utf-8")
 
-    def test_static_and_deployed_interfaces_match(self):
-        self.assertEqual(self.static_html, self.docs_html)
-
     def test_umami_is_limited_to_canonical_maresono(self):
         for html in (self.static_html, self.docs_html):
             self.assertIn("const MARESONO_ANALYTICS_HOST = 'bassimatte.github.io';", html)

@@ -5,6 +5,8 @@
 A digital synthesizer for ocean waves that learns from real ocean drum recordings
 and generates infinite, non-looping wave audio using spectral resynthesis.
 
+[Open Maresono in your browser](https://bassimatte.github.io/maresono/)
+
 ## Features
 
 - **Spectral learning**: Learns the timbre from real recordings (any WAV file)
@@ -16,11 +18,31 @@ and generates infinite, non-looping wave audio using spectral resynthesis.
 - **Micro-texture**: Simulates individual sphere grain contacts
 - **Continuous synthesis state**: Wave timing, filter tails, undertow, shore wash,
   and stereo movement persist across web playback chunks
-- **FastAPI web GUI** with animated breathing circle
-- **Multiple export formats** (WAV, FLAC, OGG)
+- **Browser player** with animated waves and local WAV export
+- **Python CLI** with WAV, FLAC, and OGG export
 - **Real-time preview** via sounddevice
 
-## Usage
+## Browser player
+
+GitHub Pages serves `docs/`. Live playback and WAV export use the same
+browser synthesis engine and the four learned models. A Web Worker continuously
+generates the stereo signal and an AudioWorklet plays it on HTTPS or localhost.
+Exports render a new take in a separate worker at 44.1 kHz, stereo, 16-bit PCM.
+The 30-, 60-, and 120-minute exports use temporary browser storage to keep
+memory use bounded. Browser storage must be available for these durations.
+The public player downloads static assets and has no Railway dependency.
+
+To run the static player locally and check the browser audio engine:
+
+```bash
+python -m http.server 8432 --directory docs
+node --test tests/browser-audio.test.mjs
+```
+
+Open `http://localhost:8432` for the local player. The Python CLI and the
+self-hosted FastAPI GUI are available separately.
+
+## Python usage
 
 ```bash
 python main.py                              # process all presets
@@ -54,10 +76,12 @@ python train.py --input ../reference_recordings --output models
 Workflow:
 1. Place a new reference WAV in `../reference_recordings/`
 2. Run `python train.py`
-3. Commit the generated `.npz` file from `models/`
+3. Run `python build_browser_models.py` to refresh the GitHub Pages manifest and FIR coefficients.
+4. Commit the generated `.npz` model and the corresponding assets in `docs/audio/models/`.
 
-At runtime, Maresono only needs the small `.npz` model files; the WAV files are not required.
-The `MARESONO_MODELS_DIR` environment variable can still override the default model directory.
+The Python engine loads the `.npz` models. The static player uses FIR coefficients
+and timing statistics derived from those same models. Set `MARESONO_MODELS_DIR`
+to override the model directory for the FastAPI GUI.
 
 ## Freesound release render
 
