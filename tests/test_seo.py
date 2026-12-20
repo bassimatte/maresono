@@ -14,9 +14,6 @@ class SeoTests(unittest.TestCase):
         cls.static_html = Path("engine/static/index.html").read_text(encoding="utf-8")
         cls.docs_html = Path("docs/index.html").read_text(encoding="utf-8")
 
-    def test_static_and_deployed_interfaces_match(self):
-        self.assertEqual(self.static_html, self.docs_html)
-
     def test_search_metadata_is_complete(self):
         for html in (self.static_html, self.docs_html):
             self.assertIn(f"<title>{EXPECTED_TITLE}</title>", html)

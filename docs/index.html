@@ -886,7 +886,7 @@
             <button class="duration-btn" data-duration="900">15m</button>
             <button class="duration-btn" data-duration="1800">30m</button>
             <button class="duration-btn" data-duration="3600">60m</button>
-            <button class="duration-btn" data-duration="7200">∞</button>
+            <button class="duration-btn" data-duration="7200">120m</button>
           </div>
           <div class="footnote">∞ exports a long-form 120m drift.</div>
         </div>
@@ -946,10 +946,8 @@
     const STOP_FADE_SECONDS = 1.0;
     const VOLUME_RAMP_SECONDS = 0.1;
 
-    // Use the Railway backend from the static GitHub Pages build; local/server builds stay same-origin.
-    const API_BASE = window.location.hostname.includes('github.io')
-      ? 'https://maresono-production.up.railway.app'
-      : '';
+    const AUDIO_ASSETS = new URL('./audio/', document.baseURI);
+    let soundModels;
 
     // Privacy-safe product analytics for the canonical GitHub Pages app only.
     const MARESONO_ANALYTICS_HOST = 'bassimatte.github.io';
@@ -1148,7 +1146,7 @@
       stopIOSKeepAlive();
       // Ping AudioContext every second — iOS suspends it during silence gaps
       iosKeepAliveTimer = setInterval(() => {
-        if (audioContext && audioContext.state === 'suspended') {
+        if (audioContext && ['suspended', 'interrupted'].includes(audioContext.state)) {
           audioContext.resume().catch(() => {});
         }
       }, 1000);
@@ -1157,11 +1155,9 @@
       if (iosKeepAliveTimer) { clearInterval(iosKeepAliveTimer); iosKeepAliveTimer = null; }
     }
     let lastFrameTime = 0;
-    let paramChanged = false;
-    let playbackSessionId = null;
-    let playbackAbortController = null;
-    let nextChunkIndex = 0;
-    const activeChunks = new Set();
+    let playback = null;
+    let workletModule;
+    let exporting = null;
 
     const friendlyName = (fileName) => fileName
       .replace(/\.[^.]+$/, '')
@@ -1169,8 +1165,6 @@
       .replace(/\s+/g, ' ')
       .trim()
       .replace(/\b\w/g, (char) => char.toUpperCase());
-
-    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
     function holdAudioParam(param, time) {
       if (typeof param.cancelAndHoldAtTime === 'function') {
@@ -1183,9 +1177,10 @@
 
     function setBusy(busy, message) {
       spinner.classList.toggle('visible', busy);
-      [playBtn, exportBtn, volumeSlider, ...durationButtons].forEach((node) => {
-        node.disabled = busy;
-      });
+      playBtn.disabled = busy;
+      volumeSlider.disabled = busy;
+      exportBtn.disabled = busy && !exporting;
+      durationButtons.forEach(button => button.disabled = busy || Boolean(exporting));
       arcContainer.style.pointerEvents = busy ? 'none' : '';
       arcContainer.style.opacity = busy ? '0.5' : '';
       modelGrid.style.pointerEvents = busy ? 'none' : '';
@@ -1206,7 +1201,7 @@
     function updateVolume(applyRamp = true) {
       const value = Number(volumeSlider.value);
       volumeValue.textContent = `${Math.round(value * 100)}%`;
-      if (applyRamp && audioContext && masterGain) {
+      if (applyRamp && isPlaying && masterGain) {
         const now = audioContext.currentTime;
         holdAudioParam(masterGain.gain, now);
         masterGain.gain.linearRampToValueAtTime(value, now + VOLUME_RAMP_SECONDS);
@@ -1331,51 +1326,22 @@
         masterGain.connect(analyser);
         analyser.connect(audioContext.destination);
       }
-      if (audioContext.state === 'suspended') {
+      if (audioContext.state !== 'running') {
         await audioContext.resume();
       }
     }
 
-    function disconnectChunk(chunk) {
-      try {
-        chunk.source.disconnect();
-        chunk.gain.disconnect();
-      } catch (_) {}
-    }
-
-    function stopAllChunks() {
-      for (const chunk of activeChunks) {
-        try {
-          chunk.source.stop();
-        } catch (_) {}
-        disconnectChunk(chunk);
+    function hardStopPlayback() {
+      clearTimeout(stopTimer);
+      stopTimer = null;
+      if (playback) {
+        playback.cancelStartup?.();
+        playback.node?.port.postMessage('stop');
+        playback.node?.port.close();
+        playback.node?.disconnect();
+        playback.worker?.terminate();
+        playback = null;
       }
-      activeChunks.clear();
-    }
-
-    function closePreviewSession(sessionId, useBeacon = false) {
-      if (!sessionId) return;
-      const url = `${API_BASE}/api/preview/close?session_id=${encodeURIComponent(sessionId)}`;
-      if (useBeacon && navigator.sendBeacon) {
-        navigator.sendBeacon(url);
-        return;
-      }
-      fetch(url, { method: 'POST', keepalive: true }).catch(() => {});
-    }
-
-    function hardStopPlayback(useBeacon = false) {
-      if (stopTimer) {
-        clearTimeout(stopTimer);
-        stopTimer = null;
-      }
-      if (playbackAbortController) {
-        playbackAbortController.abort();
-        playbackAbortController = null;
-      }
-      const sessionId = playbackSessionId;
-      playbackSessionId = null;
-      closePreviewSession(sessionId, useBeacon);
-      stopAllChunks();
       stopIOSKeepAlive();
       playBtn.textContent = '▶';
       playBtn.classList.remove('playing', 'dirty');
@@ -1384,30 +1350,18 @@
       statusSub.textContent = 'idle';
     }
 
-    async function stopPlayback({ fade = true, status = 'Stopped.' } = {}) {
-      const wasActive = isPlaying || activeChunks.size > 0;
+    function stopPlayback(fade, status = 'Stopped.') {
       isPlaying = false;
-      playbackToken += 1;
-
-      if (!wasActive) {
-        hardStopPlayback();
-        if (status) setStatus(status);
-        return;
-      }
-
-      if (stopTimer) {
-        clearTimeout(stopTimer);
-        stopTimer = null;
-      }
-
-      if (fade && audioContext && masterGain) {
+      playbackToken++;
+      clearTimeout(stopTimer);
+      if (fade && playback && masterGain) {
         const now = audioContext.currentTime;
         holdAudioParam(masterGain.gain, now);
         masterGain.gain.linearRampToValueAtTime(0, now + STOP_FADE_SECONDS);
         setStatus('Stopping...');
         stopTimer = setTimeout(() => {
           hardStopPlayback();
-          if (status) setStatus(status);
+          setStatus(status);
         }, (STOP_FADE_SECONDS + 0.05) * 1000);
       } else {
         hardStopPlayback();
@@ -1415,315 +1369,238 @@
       }
     }
 
-    async function fetchAudio(url, payload, signal) {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: signal || undefined
+    function createAudioWorker() {
+      return new Worker(new URL('ocean-worker.mjs', AUDIO_ASSETS), { type: 'module' });
+    }
+
+    function synthesisSettings() {
+      return {
+        model: soundModels.models[modelSelect.value],
+        bands: soundModels.bands,
+        firTaps: soundModels.firTaps,
+        intensity: Number(intensitySlider.value),
+      };
+    }
+
+    async function openPlayback(session, settings, onFailure) {
+      if (!audioContext.audioWorklet) {
+        throw new Error('Live audio requires AudioWorklet. Open Maresono over HTTPS or localhost.');
+      }
+      if (!workletModule) {
+        workletModule = audioContext.audioWorklet.addModule(new URL('ocean-worklet.mjs', AUDIO_ASSETS))
+          .catch(error => {
+            workletModule = null;
+            throw error;
+          });
+      }
+      await workletModule;
+      if (session !== playback) return;
+
+      session.node = new AudioWorkletNode(audioContext, 'maresono-player', {
+        numberOfInputs: 0,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
       });
+      session.worker = createAudioWorker();
+      const channel = new MessageChannel();
 
-      if (!response.ok) {
-        let detail = `Request failed (${response.status})`;
-        try {
-          const data = await response.json();
-          detail = data.detail || detail;
-        } catch (_) {
-          const text = await response.text();
-          if (text) detail = text;
-        }
-        throw new Error(detail);
-      }
-
-      return response;
-    }
-
-    const STREAM_CHUNK_SECONDS = 25; // chunk length for continuous playback
-    const INITIAL_CHUNK_SECONDS = 5; // quick start; server renders larger chunks in bounded blocks
-
-    function createPreviewSessionId() {
-      if (window.crypto && typeof window.crypto.randomUUID === 'function') {
-        return window.crypto.randomUUID();
-      }
-      return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-    }
-
-    function reserveNextChunk(shortDuration = null) {
-      const request = {
-        sessionId: playbackSessionId,
-        chunkIndex: nextChunkIndex,
-        shortDuration,
-        model: modelSelect.value,
-        intensity: Number(intensitySlider.value)
-      };
-      nextChunkIndex += 1;
-      return request;
-    }
-
-    async function fetchChunk(request, signal = null) {
-      const payload = {
-        model: request.model,
-        duration: selectedDuration,
-        intensity: request.intensity,
-        preview_duration: request.shortDuration || STREAM_CHUNK_SECONDS,
-        session_id: request.sessionId,
-        chunk_index: request.chunkIndex
-      };
-      const response = await fetchAudio(`${API_BASE}/api/preview`, payload, signal);
-      const blob = await response.blob();
-      const arrayBuffer = await blob.arrayBuffer();
-      return await audioContext.decodeAudioData(arrayBuffer.slice(0));
-    }
-
-    function scheduleChunk(buffer, startTime, token) {
-      const source = audioContext.createBufferSource();
-      const gain = audioContext.createGain();
-      const endTime = startTime + buffer.duration;
-
-      source.buffer = buffer;
-      source.connect(gain);
-      gain.connect(masterGain);
-
-      // Server chunks share synthesis state and are sample-contiguous. Scheduling
-      // them edge-to-edge preserves their real wave, filter, and spatial phases.
-      gain.gain.setValueAtTime(1, startTime);
-
-      const chunk = { source, gain, token };
-      activeChunks.add(chunk);
-      source.onended = () => {
-        activeChunks.delete(chunk);
-        disconnectChunk(chunk);
-      };
-      source.start(startTime);
-      source.stop(endTime + 0.01);
-
-      return { endTime };
-    }
-
-    async function streamChunks(initialBuffer, token) {
-      let buffer = initialBuffer;
-      let startTime = audioContext.currentTime + 0.05;
-      startIOSKeepAlive();
-      let nextRequest = reserveNextChunk();
-      let nextBufferPromise = fetchChunk(nextRequest, playbackAbortController.signal);
-
-      while (isPlaying && token === playbackToken) {
-        const scheduled = scheduleChunk(buffer, startTime, token);
-        const nextStart = Math.max(audioContext.currentTime + 0.05, scheduled.endTime);
-
-        // Wait for the already-fetching next chunk
-        let nextBuffer = null;
-        try {
-          nextBuffer = await nextBufferPromise;
-        } catch (error) {
-          if (!isPlaying || token !== playbackToken) break;
-          // Retry the same chunk index so the backend can return its cached result.
-          try {
-            nextBuffer = await fetchChunk(nextRequest, playbackAbortController.signal);
-          } catch (e2) {
-            if (!isPlaying || token !== playbackToken) break;
-            setStatus(e2.message || 'Generating next wave...');
-            await sleep(500);
-            nextBuffer = await fetchChunk(nextRequest, playbackAbortController.signal);
+      await new Promise((resolve, reject) => {
+        let started = false;
+        const timer = setTimeout(() => reportFailure('Live audio timed out while starting.'), 20000);
+        function reportFailure(message) {
+          const error = new Error(message);
+          if (started) {
+            onFailure(error);
+          } else {
+            clearTimeout(timer);
+            reject(error);
           }
         }
-
-        if (!isPlaying || token !== playbackToken || !nextBuffer) break;
-
-        // Keep exactly one ordered request ahead of playback.
-        const afterNextRequest = reserveNextChunk();
-        const afterNextPromise = fetchChunk(afterNextRequest, playbackAbortController.signal);
-
-        // Wait until it's almost time to play the next chunk
-        const now = audioContext.currentTime;
-        const waitUntil = nextStart - 0.1;
-        if (waitUntil > now) {
-          const waitMs = (waitUntil - now) * 1000;
-          const step = 200;
-          let waited = 0;
-          while (waited < waitMs && isPlaying && token === playbackToken) {
-            await sleep(Math.min(step, waitMs - waited));
-            waited += step;
-          }
-        }
-
-        if (!isPlaying || token !== playbackToken) break;
-
-        startTime = nextStart;
-        buffer = nextBuffer;
-        nextRequest = afterNextRequest;
-        nextBufferPromise = afterNextPromise;
-      }
+        session.cancelStartup = () => {
+          clearTimeout(timer);
+          reject(new DOMException('Playback cancelled.', 'AbortError'));
+        };
+        session.node.port.onmessage = ({ data }) => {
+          if (data !== 'ready') return;
+          clearTimeout(timer);
+          session.cancelStartup = null;
+          started = true;
+          resolve();
+        };
+        session.node.onprocessorerror = () => reportFailure('Live audio processing failed.');
+        session.worker.onerror = () => reportFailure('The browser audio worker could not start.');
+        session.worker.onmessage = ({ data }) => {
+          if (data.error) reportFailure(data.error);
+        };
+        session.node.port.postMessage({ stream: channel.port1 }, [channel.port1]);
+        session.worker.postMessage({ ...settings, port: channel.port2 }, [channel.port2]);
+      });
     }
 
     async function preview() {
-      if (isPlaying) {
-        // If params changed, restart with new settings (APPLY behavior)
-        const modelChanged = modelSelect.value !== appliedModel;
-        const intensityChanged = Math.abs(Number(intensitySlider.value) - appliedIntensity) > 0.005;
-        if (modelChanged || intensityChanged) {
-          await stopPlayback({ fade: false, status: '' });
-          // Fall through to start playing with new settings
-        } else {
-          await stopPlayback({ fade: true, status: 'Stopped.' });
-          generatingOverlay.style.display = 'none';
-          return;
-        }
+      if (isPlaying && !hasPendingSettings()) {
+        stopPlayback(true);
+        return;
       }
-
       if (!modelSelect.value) {
         setStatus('No model available.');
         return;
       }
+      stopPlayback(false, '');
 
-      const playbackRequestedAt = performance.now();
-      const playbackAnalyticsPreset = analyticsPreset(modelSelect.value);
-      trackUsage('play_requested', { preset: playbackAnalyticsPreset });
+      const token = playbackToken;
+      const session = {};
+      playback = session;
+      const requestedAt = performance.now();
+      const requestedModel = modelSelect.value;
+      const settings = synthesisSettings();
+      const preset = analyticsPreset(requestedModel);
+      trackUsage('play_requested', { preset });
 
       generatingOverlay.style.display = 'flex';
       setBusy(true, 'Generating first wave...');
-      await stopPlayback({ fade: false, status: 'Ready.' });
+
+      function playbackFailed(error, stage) {
+        if (token !== playbackToken) return;
+        trackUsage('audio_failed', { stage, reason: analyticsFailureReason(error), preset });
+        stopPlayback(false, error.message || 'Playback failed.');
+        generatingOverlay.style.display = 'none';
+        setBusy(false);
+      }
 
       try {
         await ensureAudioGraph();
-        const requestedModel = modelSelect.value;
-        const requestedIntensity = Number(intensitySlider.value);
-        playbackAbortController = new AbortController();
+        if (session !== playback) return;
+        await openPlayback(session, settings, error => playbackFailed(error, 'stream'));
+        if (session !== playback) return;
 
-        playbackSessionId = createPreviewSessionId();
-        nextChunkIndex = 0;
-        const decoded = await fetchChunk(
-          reserveNextChunk(INITIAL_CHUNK_SECONDS),
-          playbackAbortController.signal
-        );
-        const token = playbackToken + 1;
-        playbackToken = token;
         isPlaying = true;
-        appliedModel = modelSelect.value;
-        appliedIntensity = Number(intensitySlider.value);
-
-        if (stopTimer) {
-          clearTimeout(stopTimer);
-          stopTimer = null;
-        }
-
+        appliedModel = requestedModel;
+        appliedIntensity = settings.intensity;
         const now = audioContext.currentTime;
         holdAudioParam(masterGain.gain, now);
         masterGain.gain.setValueAtTime(0, now);
         masterGain.gain.linearRampToValueAtTime(Number(volumeSlider.value), now + PLAY_FADE_SECONDS);
+        session.node.connect(masterGain);
+        session.node.port.postMessage('start');
+        startIOSKeepAlive();
 
         playBtn.textContent = '■';
         playBtn.classList.add('playing');
         playBtn.classList.remove('dirty');
         durationSection.classList.add('dimmed');
         statusSub.textContent = 'playing...';
-        setStatus(`Playing ${friendlyName(modelSelect.value)} — always evolving...`);
-        setBusy(false);
+        setStatus(`Playing ${friendlyName(requestedModel)} — always evolving...`);
         generatingOverlay.style.display = 'none';
-        trackUsage('audio_started', {
-          preset: playbackAnalyticsPreset,
-          latency: analyticsLatency(performance.now() - playbackRequestedAt),
-        });
-        scheduleListeningMilestones(token, playbackAnalyticsPreset);
-
-        streamChunks(decoded, token).catch(async (error) => {
-          if (token !== playbackToken) return;
-          trackUsage('audio_failed', {
-            stage: 'stream',
-            reason: analyticsFailureReason(error),
-            preset: playbackAnalyticsPreset,
-          });
-          await stopPlayback({ fade: false, status: error.message || 'Playback failed.' });
-        });
+        setBusy(false);
+        trackUsage('audio_started', { preset, latency: analyticsLatency(performance.now() - requestedAt) });
+        scheduleListeningMilestones(token, preset);
       } catch (error) {
-        trackUsage('audio_failed', {
-          stage: 'initial',
-          reason: analyticsFailureReason(error),
-          preset: playbackAnalyticsPreset,
-        });
-        await stopPlayback({ fade: false, status: error.message || 'Playback failed.' });
-        setBusy(false);
-        generatingOverlay.style.display = 'none';
+        playbackFailed(error, 'initial');
       }
     }
 
-    function parseFilename(disposition) {
-      if (!disposition) return 'maresono.wav';
-      const match = disposition.match(/filename="?([^";]+)"?/i);
-      return match ? match[1] : 'maresono.wav';
+    async function removeTemporaryWav(name, attempt = 0) {
+      if (!name) return;
+      try {
+        const root = await navigator.storage.getDirectory();
+        await root.removeEntry(name);
+      } catch (error) {
+        if (error.name === 'NoModificationAllowedError' && attempt < 4) {
+          setTimeout(() => removeTemporaryWav(name, attempt + 1), 1000);
+        }
+      }
     }
 
-    let exportAbortController = null;
+    function finishExport(job, deleteFile = true) {
+      job.worker?.terminate();
+      if (deleteFile) removeTemporaryWav(job.temporaryName);
+      exporting = null;
+      exportBtn.textContent = '↓ EXPORT WAV';
+      exportBtn.classList.remove('cancellable');
+      const starting = generatingOverlay.style.display === 'flex';
+      exportBtn.disabled = starting;
+      durationButtons.forEach(button => button.disabled = starting);
+    }
 
-    async function exportRender() {
+    function exportFilename(model, seconds, intensity) {
+      const stem = model.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'maresono';
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+      return `${stem}-${seconds / 60}m-i${String(Math.round(intensity * 100)).padStart(2, '0')}-${stamp}.wav`;
+    }
+
+    function downloadWav(wav, filename, temporaryName) {
+      const url = URL.createObjectURL(wav);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      // Keep the backing file available while the browser starts the download.
+      setTimeout(() => {
+        URL.revokeObjectURL(url);
+        removeTemporaryWav(temporaryName);
+      }, 300000);
+    }
+
+    function exportRender() {
+      if (exporting) {
+        finishExport(exporting);
+        setStatus('Export cancelled.');
+        return;
+      }
       if (!modelSelect.value) {
         setStatus('No model available.');
         return;
       }
 
-      // If already exporting, cancel it
-      if (exportAbortController) {
-        exportAbortController.abort();
-        exportAbortController = null;
-        exportBtn.textContent = '↓ EXPORT WAV';
-        exportBtn.classList.remove('cancellable');
-        setStatus('Export cancelled.');
-        return;
-      }
-
-      const exportAnalytics = Object.freeze({
-        preset: analyticsPreset(modelSelect.value),
-        duration: analyticsExportDuration(selectedDuration),
-      });
+      const model = modelSelect.value;
+      const seconds = selectedDuration;
+      const settings = synthesisSettings();
+      const exportAnalytics = { preset: analyticsPreset(model), duration: analyticsExportDuration(seconds) };
+      const temporaryName = seconds >= 1800
+        ? `maresono-export-${Date.now()}-${Math.random().toString(36).slice(2)}.wav`
+        : null;
+      const job = { temporaryName };
+      exporting = job;
       trackUsage('export_started', exportAnalytics);
-      let exportStage = 'render';
-
-      // Estimate render time and warn
-      const durMin = selectedDuration / 60;
-      const estSec = Math.round(selectedDuration * 0.14); // ~0.14s per second of audio at full quality
-      setStatus(`Rendering ${durMin}m export (~${estSec}s)... click cancel to abort`);
-
-      exportAbortController = new AbortController();
+      setStatus(`Rendering ${seconds / 60}m export in this browser...`);
       exportBtn.textContent = '✕ CANCEL';
       exportBtn.classList.add('cancellable');
-      // Only disable duration buttons during export, keep playback working
-      durationButtons.forEach(b => b.disabled = true);
+      durationButtons.forEach(button => button.disabled = true);
+
+      function fail(error, stage = 'render') {
+        if (exporting !== job) return;
+        trackUsage('export_failed', { ...exportAnalytics, stage, reason: analyticsFailureReason(error) });
+        setStatus(error.message || 'Export failed.');
+        finishExport(job);
+      }
 
       try {
-        const response = await fetchAudio(`${API_BASE}/api/render`, {
-          model: modelSelect.value,
-          duration: selectedDuration,
-          intensity: Number(intensitySlider.value)
-        }, exportAbortController.signal);
-        const blob = await response.blob();
-        exportStage = 'download';
-        const fileName = parseFilename(response.headers.get('Content-Disposition'));
-        const objectUrl = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = objectUrl;
-        link.download = fileName;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(objectUrl);
-        setStatus(`Saved ${fileName}`);
-        trackUsage('export_completed', exportAnalytics);
+        job.worker = createAudioWorker();
+        job.worker.onerror = () => fail(new Error('The browser audio worker could not start.'));
+        job.worker.onmessage = ({ data }) => {
+          if (exporting !== job) return;
+          if (data.error) {
+            fail(new Error(data.error));
+          } else if (data.wav) {
+            try {
+              const filename = exportFilename(model, seconds, settings.intensity);
+              downloadWav(data.wav, filename, temporaryName);
+              setStatus(`Saved ${filename}`);
+              trackUsage('export_completed', exportAnalytics);
+              finishExport(job, false);
+            } catch (error) {
+              fail(error, 'download');
+            }
+          } else if (typeof data.progress === 'number') {
+            setStatus(`Rendering ${seconds / 60}m export… ${Math.floor(data.progress * 100)}%`);
+          }
+        };
+        job.worker.postMessage({ ...settings, seconds, temporaryName });
       } catch (error) {
-        if (error.name === 'AbortError') {
-          setStatus('Export cancelled.');
-        } else {
-          setStatus(error.message || 'Export failed.');
-          trackUsage('export_failed', {
-            ...exportAnalytics,
-            stage: exportStage,
-            reason: analyticsFailureReason(error),
-          });
-        }
-      } finally {
-        exportAbortController = null;
-        exportBtn.textContent = '↓ EXPORT WAV';
-        exportBtn.classList.remove('cancellable');
-        durationButtons.forEach(b => b.disabled = false);
+        fail(error);
       }
     }
 
@@ -1748,9 +1625,9 @@
 
     function selectModelCard(modelValue) {
       modelSelect.value = modelValue;
-      document.querySelectorAll('.model-card').forEach(c => c.classList.remove('active'));
-      const card = document.querySelector(`.model-card[data-model="${modelValue}"]`);
-      if (card) card.classList.add('active');
+      for (const card of modelGrid.children) {
+        card.classList.toggle('active', card.dataset.model === modelValue);
+      }
       markParamsDirty();
     }
 
@@ -1759,18 +1636,21 @@
       let loaded = false;
 
       try {
-        const response = await fetch(`${API_BASE}/api/models`);
-        const models = await response.json();
+        const response = await fetch(new URL('models/index.json', AUDIO_ASSETS));
+        if (!response.ok) throw new Error('Unable to load models.');
+        soundModels = await response.json();
+        if (soundModels.sampleRate !== 44100) throw new Error('Unsupported model sample rate.');
+        const models = Object.keys(soundModels.models);
         modelSelect.innerHTML = '';
         modelGrid.innerHTML = '';
 
-        if (!Array.isArray(models) || models.length === 0) {
+        if (models.length === 0) {
           modelGrid.innerHTML = '<span style="color:var(--muted);font-size:0.8rem;">No models found</span>';
           setStatus('No reference models found.');
           return;
         }
 
-        models.forEach((model, i) => {
+        models.forEach(model => {
           // Hidden select (for compatibility)
           const option = document.createElement('option');
           option.value = model;
@@ -1781,8 +1661,17 @@
           const card = document.createElement('button');
           card.className = 'model-card';
           card.dataset.model = model;
+          const icon = document.createElement('span');
+          icon.className = 'model-icon';
+          icon.textContent = getModelIcon(model);
+          card.append(icon, friendlyName(model));
           const desc = getModelDesc(model);
-          card.innerHTML = `<span class="model-icon">${getModelIcon(model)}</span>${friendlyName(model)}${desc ? `<span class="model-desc">${desc}</span>` : ''}`;
+          if (desc) {
+            const description = document.createElement('span');
+            description.className = 'model-desc';
+            description.textContent = desc;
+            card.append(description);
+          }
           card.addEventListener('click', () => selectModelCard(model));
           modelGrid.appendChild(card);
         });
@@ -1790,13 +1679,9 @@
         // Default to Onda Lunga if available
         const ondaLunga = models.find(m => m.toLowerCase().includes('onda lunga'));
         const defaultModel = ondaLunga || models[0];
-        modelSelect.value = defaultModel;
-        document.querySelectorAll('.model-card').forEach(c => c.classList.remove('active'));
-        const defCard = document.querySelector(`.model-card[data-model="${defaultModel}"]`);
-        if (defCard) defCard.classList.add('active');
-        // Sync applied state so button shows PLAY (not APPLY)
         appliedModel = defaultModel;
         appliedIntensity = Number(intensitySlider.value);
+        selectModelCard(defaultModel);
 
         loaded = true;
         setStatus('Ready.');
@@ -1814,11 +1699,13 @@
     let appliedModel = '';
     let appliedIntensity = 0.25;
 
+    function hasPendingSettings() {
+      return modelSelect.value !== appliedModel ||
+        Math.abs(Number(intensitySlider.value) - appliedIntensity) > 0.005;
+    }
+
     function markParamsDirty() {
-      const modelChanged = modelSelect.value !== appliedModel;
-      const intensityChanged = Math.abs(Number(intensitySlider.value) - appliedIntensity) > 0.005;
-      const dirty = modelChanged || intensityChanged;
-      if (dirty) {
+      if (hasPendingSettings()) {
         playBtn.textContent = '⟳';
         playBtn.classList.remove('playing');
         playBtn.classList.add('dirty');
@@ -1916,19 +1803,20 @@
     playBtn.addEventListener('click', preview);
     exportBtn.addEventListener('click', exportRender);
     window.addEventListener('resize', resizeWaveCanvas);
-    window.addEventListener('beforeunload', () => {
-      hardStopPlayback(true);
-      if (animationFrame) cancelAnimationFrame(animationFrame);
+    window.addEventListener('pagehide', () => {
+      stopPlayback(false, 'Ready.');
+      generatingOverlay.style.display = 'none';
+      if (exporting) finishExport(exporting);
+    });
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) setBusy(false);
     });
 
     updateIntensity();
     updateVolume(false);
     resizeWaveCanvas();
     animateWaves();
-    loadModels().then(() => {
-      appliedModel = modelSelect.value;
-      appliedIntensity = Number(intensitySlider.value);
-    });
+    loadModels();
 
     // Info modal
     const infoModal = document.getElementById('infoModal');
