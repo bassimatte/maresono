@@ -70,6 +70,7 @@ async function openWav(frames, temporaryName) {
 
   let file;
   let writer;
+  const fileSize = header.byteLength + frames * BYTES_PER_FRAME;
   try {
     const root = await navigator.storage.getDirectory();
     // Recover space left by interrupted downloads from earlier sessions.
@@ -81,8 +82,13 @@ async function openWav(frames, temporaryName) {
     }
     file = await root.getFileHandle(temporaryName, { create: true });
     writer = await file.createSyncAccessHandle();
+    // Reserve the space before synthesis. Some private storage implementations
+    // decline large allocations without throwing an error.
+    writer.truncate(fileSize);
+    if (writer.getSize() !== fileSize) throw new Error('Unable to allocate browser storage.');
   } catch {
-    throw new Error('Long exports need browser storage. Allow site storage or choose a shorter duration.');
+    writer?.close();
+    throw new Error('Long exports need more browser storage. Try a regular browser window or choose a shorter duration.');
   }
 
   let offset = 0;
@@ -105,9 +111,11 @@ async function openWav(frames, temporaryName) {
   }
   return {
     write,
-    finish() {
+    async finish() {
       close();
-      return file.getFile();
+      const wav = await file.getFile();
+      if (wav.size !== fileSize) throw new Error('The browser could not save the complete WAV.');
+      return wav;
     },
     close,
   };
