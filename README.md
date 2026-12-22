@@ -1,115 +1,34 @@
-# Maresono
+# MARESONO — The Sound of the Sea
 
-*Mare + Suono — The Sound of the Sea*
+**A free generative ocean-wave synthesizer for a sea that never repeats itself.**
 
-A digital synthesizer for ocean waves that learns from real ocean drum recordings
-and generates infinite, non-looping wave audio using spectral resynthesis.
+Maresono creates continuously evolving ocean soundscapes from the spectral character of real handcrafted ocean drums. It synthesizes new waves instead of replaying a fixed recording.
 
-[Open Maresono in your browser](https://bassimatte.github.io/maresono/)
+[**Play Maresono online**](https://bassimatte.github.io/maresono/) · [**Explore more instruments**](https://bassimatte.github.io/) · [**Sound work on Freesound**](https://freesound.org/people/bassimat/)
 
-## Features
+[![Maresono playing Onda Lunga, with moving waves and four sound worlds](screenshots/maresono-readme.jpg)](https://bassimatte.github.io/maresono/)
 
-- **Spectral learning**: Learns the timbre from real recordings (any WAV file)
-- **FIR-based synthesis**: Smooth, artifact-free sound (no frame boundaries)
-- **Multi-layer envelope**: Slow swells + individual waves for natural rhythm
-- **Spectral sweep**: Waves get brighter on approach, darker on recede
-- **Receding wash**: Different spectral character for wave decay phase
-- **Stereo field**: Subtle spatial movement
-- **Micro-texture**: Simulates individual sphere grain contacts
-- **Continuous synthesis state**: Wave timing, filter tails, undertow, shore wash,
-  and stereo movement persist across web playback chunks
-- **Browser player** with animated waves and local WAV export
-- **Python CLI** with WAV, FLAC, and OGG export
-- **Real-time preview** via sounddevice
+## Explore sound
 
-## Browser player
+- **Four sound worlds:** Calma for gentle shore lapping, Onda Lunga for long swells, Profondo for deep rumble and Tempesta for storm surf.
+- **Living water textures:** natural swells, receding wash, subtle stereo motion and changing intensity.
+- **Continuous browser synthesis:** listen for as long as you like, without a repeating audio loop.
+- **Export and reuse:** render a new stereo WAV soundscape, from five minutes to two hours.
 
-GitHub Pages serves `docs/`. Live playback and WAV export use the same
-browser synthesis engine and the four learned models. A Web Worker continuously
-generates the stereo signal and an AudioWorklet plays it on HTTPS or localhost.
-Exports render a new take in a separate worker at 44.1 kHz, stereo, 16-bit PCM.
-The 30-, 60-, and 120-minute exports use temporary browser storage to keep
-memory use bounded. If a browser limits storage in a private window, use a
-regular window for long exports.
-The public player downloads static assets and has no Railway dependency.
+## Start here
 
-To run the static player locally and check the browser audio engine:
+1. Open the [web instrument](https://bassimatte.github.io/maresono/). No installation required.
+2. Choose a sound world, such as **Onda Lunga**.
+3. Press **Play**, adjust intensity and volume, or open **Export** to save a WAV.
 
-```bash
-python -m http.server 8432 --directory docs
-node --test tests/browser-audio.test.mjs
-```
+## Documentation
 
-Open `http://localhost:8432` for the local player. The Python CLI and the
-self-hosted FastAPI GUI are available separately.
+- [Technical reference](documentation/Maresono_Technical_Reference.md): Browser synthesis, local Python setup, spectral learning and model training, export workflow and Freesound release rendering.
 
-## Python usage
-
-```bash
-python main.py                              # process all presets
-python main.py --list                       # list available presets
-python main.py --preset presets/calm.yaml   # single preset
-python main.py --name "Storm"              # find preset by name
-python main.py --duration 300              # 5 minutes
-python main.py --format flac              # export as FLAC
-python main.py --preview --name "Calm"    # real-time to speakers
-python main.py --gui                      # launch web UI in browser
-```
-
-## Install
-
-```bash
-pip install -r requirements.txt
-```
-
-## Pre-computed Models
-
-Maresono now loads pre-computed spectral models from `models/*.npz` at runtime.
-The original WAV reference recordings are only needed during the training step.
-
-To add or refresh models:
-
-```bash
-python train.py
-python train.py --input ../reference_recordings --output models
-```
-
-Workflow:
-1. Place a new reference WAV in `../reference_recordings/`
-2. Run `python train.py`
-3. Run `python build_browser_models.py` to refresh the GitHub Pages manifest and FIR coefficients.
-4. Commit the generated `.npz` model and the corresponding assets in `docs/audio/models/`.
-
-The Python engine loads the `.npz` models. The static player uses FIR coefficients
-and timing statistics derived from those same models. Set `MARESONO_MODELS_DIR`
-to override the model directory for the FastAPI GUI.
-
-## Freesound release render
-
-Render the four current spectral models as reproducible, upload-ready 5-minute
-48 kHz/24-bit WAV files without loading an entire long render into memory:
-
-```bash
-python render_freesound.py
-```
-
-The files, checksums, descriptions and suggested tags are written to
-`exports/freesound/maresono-release/`. The release metadata uses the Creative
-Commons 0 (CC0) license and the pack name “Ocean and Sea Waves Generative
-Soundscapes by MARESONO”.
-
-## How It Works
-
-Maresono uses an analysis-resynthesis approach:
-1. Learns the spectral envelope (frequency shape) from a reference recording
-2. Pre-computes and saves the learned spectral statistics as a compact `.npz` model
-3. Loads the `.npz` model at runtime
-4. Generates new audio by shaping noise with FIR filters matched to the learned spectrum
-5. Applies multi-layer amplitude modulation for natural wave dynamics
-6. Crossfades between quiet/bright/wash spectra based on wave phase
-
-## Software license
+## License
 
 Matteo Bassi's original software code is licensed under the [Bassimat Software License](LICENSE). It permits free personal and professional use, modification for your own use, non-commercial sharing under the stated conditions, and commercial use of your own original creative output. Commercial redistribution or incorporation of the covered software into a commercial software product or service requires prior written permission. Existing rights and separately licensed components are unaffected.
 
 This license does not change rights in source recordings, trained models or separately licensed assets. The release recordings already published under CC0 retain those terms.
+
+Created by [Matteo Bassi](https://bassimatte.github.io/) · [Freesound](https://freesound.org/people/bassimat/)
