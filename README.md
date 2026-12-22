@@ -108,8 +108,8 @@ Maresono uses an analysis-resynthesis approach:
 5. Applies multi-layer amplitude modulation for natural wave dynamics
 6. Crossfades between quiet/bright/wash spectra based on wave phase
 
-## Proposed software license (under review)
+## Software license
 
-A [draft Bassimat Software License](LICENSE) is proposed for Matteo Bassi's original software code. It would allow free personal and professional use, sharing and modification under the stated conditions, and commercial use of original creative output; commercial redistribution or incorporation of the software into a commercial software product or service would require written permission. This draft is not effective until adopted by the copyright holder. Existing rights and separately licensed components are unaffected.
+Matteo Bassi's original software code is licensed under the [Bassimat Software License](LICENSE). It permits free personal and professional use, modification for your own use, non-commercial sharing under the stated conditions, and commercial use of your own original creative output. Commercial redistribution or incorporation of the covered software into a commercial software product or service requires prior written permission. Existing rights and separately licensed components are unaffected.
 
-This proposal does not change rights in source recordings, trained models or separately licensed assets. The release recordings already published under CC0 retain those terms.
+This license does not change rights in source recordings, trained models or separately licensed assets. The release recordings already published under CC0 retain those terms.
