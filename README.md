@@ -107,3 +107,9 @@ Maresono uses an analysis-resynthesis approach:
 4. Generates new audio by shaping noise with FIR filters matched to the learned spectrum
 5. Applies multi-layer amplitude modulation for natural wave dynamics
 6. Crossfades between quiet/bright/wash spectra based on wave phase
+
+## Software license
+
+Matteo Bassi's original software code is licensed under the [Bassimat Software License](LICENSE). It permits free personal and professional use, modification for your own use, non-commercial sharing under the stated conditions, and commercial use of your own original creative output. Commercial redistribution or incorporation of the covered software into a commercial software product or service requires prior written permission. Existing rights and separately licensed components are unaffected.
+
+This license does not change rights in source recordings, trained models or separately licensed assets. The release recordings already published under CC0 retain those terms.
