@@ -75,7 +75,9 @@ class SeoTests(unittest.TestCase):
                 "What you can use it for",
             ):
                 self.assertIn(f"<h3>{heading}</h3>", html)
-            self.assertIn("free, open-source generative synthesizer for ocean waves", html)
+            self.assertIn("generative synthesizer for ocean waves", html)
+            self.assertIn("Bassimat Software License", html)
+            self.assertNotIn("open-source", html)
             self.assertIn("Calma", html)
             self.assertIn("Onda Lunga", html)
             self.assertIn("Profondo", html)
