@@ -466,8 +466,64 @@
       opacity: 1;
     }
 
+    .support-prompt {
+      padding: 14px 16px;
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      background: rgba(45, 212, 191, 0.06);
+    }
+
+    .support-prompt h2 {
+      margin: 0 0 6px;
+      font-size: 0.92rem;
+    }
+
+    .support-prompt p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.55;
+    }
+
+    .support-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px 14px;
+      margin-top: 8px;
+    }
+
+    .support-actions a,
+    .support-actions button {
+      padding: 5px 0;
+      color: var(--text);
+      font: inherit;
+      font-size: 0.75rem;
+      text-underline-offset: 3px;
+    }
+
+    .support-actions a {
+      color: var(--accent);
+    }
+
+    .support-actions button {
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .support-actions button:hover {
+      text-decoration: underline;
+    }
+
+    .support-actions :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
     .site-links {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: center;
       gap: 10px;
@@ -894,12 +950,23 @@
           <button id="exportBtn" class="action-btn secondary">↓ EXPORT WAV</button>
         </div>
       </div>
+      <section class="support-prompt" id="supportPrompt" aria-labelledby="supportTitle" hidden>
+        <h2 id="supportTitle">Enjoying Maresono?</h2>
+        <p>If these waves have been useful to you, a small contribution helps me maintain Maresono and keep it free to use. Thanks for listening.</p>
+        <div class="support-actions">
+          <a href="https://bassimatte.github.io/support/" target="_blank" rel="noopener" data-support-open>Support Maresono <span aria-hidden="true">↗</span></a>
+          <button type="button" data-support-later>Not now</button>
+          <button type="button" data-support-optout>Don’t ask again</button>
+        </div>
+      </section>
     </section>
 
     <nav class="site-links" aria-label="Maresono project links">
       <a href="https://bassimatte.github.io/" target="_blank" rel="noopener" data-analytics-destination="portfolio">More instruments <span aria-hidden="true">↗</span></a>
       <span aria-hidden="true">·</span>
       <a href="https://github.com/bassimatte/maresono" target="_blank" rel="noopener" data-analytics-destination="source">Source code <span aria-hidden="true">↗</span></a>
+      <span aria-hidden="true">·</span>
+      <a href="https://bassimatte.github.io/support/" target="_blank" rel="noopener">Support <span aria-hidden="true">↗</span></a>
     </nav>
   </main>
 
@@ -936,6 +1003,7 @@
       <p><strong>Philosophy:</strong> Rather than simulating physics or looping samples, Maresono takes an analysis-resynthesis approach inspired by how our ears perceive the sea — layers of spectral texture, slow swells, and micro-variations that never quite repeat. The result is a meditative, always-evolving field of ocean waves that lives somewhere between the real and the imagined.</p>
       <p><strong>Features:</strong> Multi-layer envelopes (slow swells modulating individual waves), three-way spectral crossfade (approaching waves are brighter, receding waves are thinner), perceptual corrections for natural warmth, and stateful continuous playback across generated segments.</p>
       <p>The public Maresono website uses <a href="https://umami.is/" target="_blank" rel="noopener" style="color:var(--accent)">Umami</a> for anonymous, aggregate usage statistics. It records playback and export attempts, successful playback, broad listening-duration milestones, completed exports, and coarse failure categories so the project can be improved. Maresono does not send intensity or volume values, filenames, audio, or exact error messages. Analytics is disabled for local installations, repository forks, and the Railway backend.</p>
+      <p>The optional support prompt uses a listening and download estimate stored only in this browser.</p>
       <div class="author">Made by <strong>Matteo Bassi</strong></div>
       <p class="related-tools">More tools by Matteo Bassi: <a href="https://bassimatte.github.io/mantice/" target="_blank" rel="noopener" data-related-tool="mantice">Mantice</a> · <a href="https://bassimatte.github.io/glorb/" target="_blank" rel="noopener" data-related-tool="glorb">Glorb</a> · <a href="https://bassimatte.github.io/campana/" target="_blank" rel="noopener" data-related-tool="campana">Campana</a> · <a href="https://bassimatte.github.io/" target="_blank" rel="noopener" data-portfolio-link="about">All projects</a></p>
     </div>
@@ -1002,11 +1070,14 @@
 
     const pendingAnalyticsEvents = [];
 
-    function analyticsIsConfigured() {
-      const isCanonicalPage = location.hostname === MARESONO_ANALYTICS_HOST
+    function isCanonicalPage() {
+      return location.hostname === MARESONO_ANALYTICS_HOST
         && (location.pathname === MARESONO_ANALYTICS_PATH
           || location.pathname.startsWith(`${MARESONO_ANALYTICS_PATH}/`));
-      return isCanonicalPage
+    }
+
+    function analyticsIsConfigured() {
+      return isCanonicalPage()
         && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
           .test(MARESONO_UMAMI_WEBSITE_ID);
     }
@@ -1158,6 +1229,7 @@
     let playback = null;
     let workletModule;
     let exporting = null;
+    let supportPrompt;
 
     const friendlyName = (fileName) => fileName
       .replace(/\.[^.]+$/, '')
@@ -1335,6 +1407,9 @@
       clearTimeout(stopTimer);
       stopTimer = null;
       if (playback) {
+        if (playback.startedAt !== undefined) {
+          supportPrompt?.recordListening(audioContext.currentTime - playback.startedAt);
+        }
         playback.cancelStartup?.();
         playback.node?.port.postMessage('stop');
         playback.node?.port.close();
@@ -1362,6 +1437,7 @@
         stopTimer = setTimeout(() => {
           hardStopPlayback();
           setStatus(status);
+          supportPrompt?.show(playBtn);
         }, (STOP_FADE_SECONDS + 0.05) * 1000);
       } else {
         hardStopPlayback();
@@ -1446,6 +1522,7 @@
         setStatus('No model available.');
         return;
       }
+      supportPrompt?.hide();
       stopPlayback(false, '');
 
       const token = playbackToken;
@@ -1478,6 +1555,7 @@
         appliedModel = requestedModel;
         appliedIntensity = settings.intensity;
         const now = audioContext.currentTime;
+        session.startedAt = now;
         holdAudioParam(masterGain.gain, now);
         masterGain.gain.setValueAtTime(0, now);
         masterGain.gain.linearRampToValueAtTime(Number(volumeSlider.value), now + PLAY_FADE_SECONDS);
@@ -1556,6 +1634,7 @@
       }
 
       const model = modelSelect.value;
+      supportPrompt?.hide();
       const seconds = selectedDuration;
       const settings = synthesisSettings();
       const exportAnalytics = { preset: analyticsPreset(model), duration: analyticsExportDuration(seconds) };
@@ -1591,6 +1670,8 @@
               setStatus(`Saved ${filename}`);
               trackUsage('export_completed', exportAnalytics);
               finishExport(job, false);
+              supportPrompt?.recordExport();
+              supportPrompt?.show(exportBtn);
             } catch (error) {
               fail(error, 'download');
             }
@@ -1820,6 +1901,13 @@
 
     // Info modal
     const infoModal = document.getElementById('infoModal');
+    const supportPanel = document.getElementById('supportPrompt');
+    if (isCanonicalPage()) {
+      import('./support.mjs').then(({ createSupportPrompt }) => {
+        supportPrompt = createSupportPrompt(supportPanel,
+          () => !playback && !exporting && !infoModal.classList.contains('visible'));
+      }).catch(() => {});
+    }
     document.getElementById('infoBtn').addEventListener('click', () => {
       infoModal.classList.add('visible');
     });
@@ -1858,7 +1946,7 @@
     // 5. Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
       // Ignore if user is typing in an input
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || supportPanel.contains(e.target)) return;
       switch (e.code) {
         case 'Space':
           e.preventDefault();
