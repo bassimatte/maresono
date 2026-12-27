@@ -4,6 +4,8 @@ The Bassimat Software License covers the original program. Use the supplied soun
 
 The reference recordings, model parameters and browser filter coefficients are different materials. Do not infer a grant to redistribute them separately from the license on the program or the dedication on a finished recording. For separate permission, [contact Matteo Bassi](https://bassimatte.github.io/#contact).
 
-## Release record
+## Recording and model credits
 
-For each of Calma, Onda Lunga, Profondo and Tempesta, retain the original recording ID, recordist and permission to train and distribute the resulting model. Record the training revision and matching hashes of the .npz and .f32 files. The repository alone does not establish those recording rights. Confirm the records before distributing updated files.
+Matteo Bassi recorded the original ocean drum performances for Calma, Onda Lunga, Profondo and Tempesta. The models describe the tone and changing intensity of each recording. The player uses these measurements to shape new sounds. The original WAV files are not included.
+
+[train.py](train.py) analyzes the recordings. [build_browser_models.py](build_browser_models.py) converts the resulting .npz models into browser filters and a manifest. The [checksums](MODEL-SHA256SUMS) identify the distributed data. From the repository root, run `shasum -a 256 -c MODEL-SHA256SUMS` to verify it. Refresh the checksums and credits if the source recordings or models change.
