@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Maresono — Generative Ocean Waves Synthesizer</title>
-  <meta name="description" content="Create infinite, non-looping soundscapes of ocean waves in your browser with Maresono, a generative synthesizer trained on real handcrafted ocean drums." />
+  <title>Maresono — Free Ocean Wave Generator with WAV Export</title>
+  <meta name="description" content="Generate non-looping ocean waves in your browser for free. Listen as long as you like or export a new stereo WAV from 5 minutes to 2 hours. No account needed." />
   <meta name="author" content="Matteo Bassi" />
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#0a1628" />
@@ -12,20 +12,33 @@
   <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Maresono" />
-  <meta property="og:title" content="Maresono — Generative Ocean Waves Synthesizer" />
-  <meta property="og:description" content="Create infinite, non-looping soundscapes of ocean waves from real handcrafted ocean drums." />
+  <meta property="og:title" content="Maresono — Free Ocean Wave Generator with WAV Export" />
+  <meta property="og:description" content="Generate non-looping ocean waves in your browser for free. Listen as long as you like or export a new stereo WAV from 5 minutes to 2 hours. No account needed." />
   <meta property="og:url" content="https://bassimatte.github.io/maresono/" />
   <meta property="og:locale" content="en_US" />
-  <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Maresono — Generative Ocean Waves Synthesizer" />
-  <meta name="twitter:description" content="Create infinite, non-looping soundscapes of ocean waves from real handcrafted ocean drums." />
+  <meta property="og:image" content="https://bassimatte.github.io/maresono/maresono.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Maresono ocean wave generator with Onda Lunga selected" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://bassimatte.github.io/maresono/maresono.jpg" />
+  <meta name="twitter:image:alt" content="Maresono ocean wave generator with Onda Lunga selected" />
+  <meta name="twitter:title" content="Maresono — Free Ocean Wave Generator with WAV Export" />
+  <meta name="twitter:description" content="Generate non-looping ocean waves in your browser for free. Listen as long as you like or export a new stereo WAV from 5 minutes to 2 hours. No account needed." />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "WebApplication",
     "name": "Maresono",
     "url": "https://bassimatte.github.io/maresono/",
-    "description": "A generative synthesizer for ocean waves trained on real handcrafted ocean drums, creating infinite, non-looping soundscapes in the browser.",
+    "description": "Generate non-looping ocean waves in your browser for free. Listen as long as you like or export a new stereo WAV from 5 minutes to 2 hours. No account needed.",
+    "image": "https://bassimatte.github.io/maresono/maresono.jpg",
+    "featureList": [
+      "Continuous non-looping ocean waves",
+      "Calma, Onda Lunga, Profondo and Tempesta",
+      "Adjustable wave intensity and listening volume",
+      "Stereo WAV export at 5, 15, 30, 60 or 120 minutes"
+    ],
     "applicationCategory": "MultimediaApplication",
     "applicationSubCategory": "Generative audio synthesizer",
     "operatingSystem": "Any",
@@ -38,6 +51,7 @@
     },
     "creator": {
       "@type": "Person",
+      "@id": "https://bassimatte.github.io/#person",
       "name": "Matteo Bassi",
       "url": "https://bassimatte.github.io/"
     },
@@ -121,7 +135,7 @@
     .orb-wrap {
       display: grid;
       place-items: center;
-      margin: -28px -28px 24px -28px;
+      margin: -10px -28px 24px -28px;
     }
 
     .wave-canvas {
@@ -544,6 +558,30 @@
       color: var(--accent);
     }
 
+    .reading-links {
+      display: grid;
+      gap: 14px;
+      margin-top: 24px;
+      font-size: 0.9rem;
+    }
+    .reading-links a, .about-maresono-copy p a {
+      color: var(--accent);
+      text-underline-offset: 4px;
+    }
+    .about-maresono details {
+      border-top: 1px solid var(--panel-border);
+      line-height: 1.5;
+      font-size: 0.93rem;
+    }
+    .about-maresono summary { padding: 14px 0; cursor: pointer; }
+    .about-maresono summary::marker { color: var(--accent); }
+    .about-maresono-links { margin-top: 16px; }
+    @media (max-width: 430px) {
+      body { padding: 12px; }
+      h1 { font-size: 7vw; letter-spacing: 0.24em; }
+      .shell .info-btn { top: 10px; right: 10px; }
+    }
+
     /* Visible About section */
     .about-maresono {
       width: min(100%, 820px);
@@ -757,6 +795,8 @@
     }
 
     @media (max-width: 520px) {
+      .orb-wrap { margin-inline: -22px; }
+      .model-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .shell {
         padding: 22px;
       }
@@ -870,8 +910,11 @@
     <button class="info-btn" id="infoBtn" title="About Maresono">i</button>
     <h1>MARESONO</h1>
     <p class="subtitle">the sound of the sea</p>
-    <p class="product-intro">A generative synthesizer for ocean waves trained on real handcrafted ocean drums, creating infinite, non-looping soundscapes in your browser.</p>
+    <p class="product-intro">A free ocean wave generator inspired by handcrafted ocean drums. Listen without a loop or save up to two hours of waves as a WAV file.</p>
 
+    <noscript>
+      <p>Enable JavaScript for live audio or <a style="color:var(--accent)" href="./ocean-sounds-for-sleep/#compare">listen to the examples</a>.</p>
+    </noscript>
     <div class="orb-wrap">
       <canvas id="waveCanvas" class="wave-canvas" width="300" height="180" aria-hidden="true"></canvas>
     </div>
@@ -926,12 +969,12 @@
 
       <hr class="divider" />
 
-      <button class="export-toggle" id="exportToggle">
+      <button class="export-toggle" id="exportToggle" aria-expanded="false" aria-controls="exportSection">
         <span>Export</span>
         <span class="chevron">▼</span>
       </button>
 
-      <div class="export-section" id="exportSection">
+      <div class="export-section" id="exportSection" inert>
         <div class="field duration-section">
           <div class="field-head">
             <span>Duration</span>
@@ -944,7 +987,7 @@
             <button class="duration-btn" data-duration="3600">60m</button>
             <button class="duration-btn" data-duration="7200">120m</button>
           </div>
-          <div class="footnote">∞ exports a long-form 120m drift.</div>
+          <div class="footnote">Each WAV is a new take with your chosen intensity.</div>
         </div>
         <div class="actions" style="margin-top:10px;">
           <button id="exportBtn" class="action-btn secondary">↓ EXPORT WAV</button>
@@ -973,16 +1016,45 @@
   <section class="about-maresono" aria-labelledby="about-maresono-title">
     <p class="about-maresono-kicker">About the instrument</p>
     <div class="about-maresono-grid">
-      <h2 id="about-maresono-title">A sea that never repeats itself.</h2>
+      <div>
+        <h2 id="about-maresono-title">A sea that never repeats itself.</h2>
+        <nav class="reading-links" aria-label="Maresono guides">
+          <a href="./ocean-sounds-for-sleep/">Ocean sounds for sleep</a>
+          <a href="./download-ocean-sounds/">Download ocean sounds as WAV</a>
+        </nav>
+      </div>
       <div class="about-maresono-copy">
         <h3>What Maresono creates</h3>
-        <p>Maresono is a generative synthesizer for ocean waves that creates continuously evolving shorelines, deep currents and storm surf in the browser. Free to use, including for professional creative work. Source available under the <a href="https://github.com/bassimatte/maresono/blob/master/LICENSE" target="_blank" rel="noopener noreferrer">Bassimat Software License v1.1</a>. See <a href="https://github.com/bassimatte/maresono/blob/master/MODEL-RIGHTS.md" target="_blank" rel="noopener noreferrer">model and recording terms</a>. Its four sound worlds move from the gentle detail of Calma to the rolling swells of Onda Lunga, the low weight of Profondo and the force of Tempesta.</p>
+        <p>Maresono is a generative synthesizer for ocean waves by Matteo Bassi. Try a quiet shoreline for sleep or meditation, or build a storm for a film, a game or an ambient composition.</p>
 
         <h3>How it works</h3>
-        <p>Matteo Bassi recorded the handcrafted ocean drums used to create all four sound worlds. Instead of replaying or looping the recording, Maresono shapes new noise through learned filters, slow wave envelopes and changing stereo movement, producing a continuous soundscape that does not repeat.</p>
+        <p>Matteo recorded four performances on handcrafted ocean drums. Maresono uses their tone and dynamics to shape fresh noise into swells, breaking waves and receding water. Your browser creates the sound as you listen.</p>
 
-        <h3>What you can use it for</h3>
-        <p>Use Maresono for relaxation, meditation, sleep, ambient composition, installations, cinematic and game atmospheres, or experimental sound design. Choose a sound world, adjust its intensity, listen continuously or export the result as a WAV file.</p>
+        <h3>Frequently asked questions</h3>
+        <details>
+          <summary>Is Maresono free?</summary>
+          <p>Yes. Listen and export for free without an account or installation. You need a browser with JavaScript and Web Audio. Contributions are optional.</p>
+        </details>
+        <details>
+          <summary>Which sound should I choose?</summary>
+          <p>Calma has gentle ripples. Onda Lunga gives you long, rolling swells. Choose Profondo for a low rumble or Tempesta for storm surf. <a href="./ocean-sounds-for-sleep/#compare">Compare the two gentler sounds</a>.</p>
+        </details>
+        <details>
+          <summary>Do the waves loop?</summary>
+          <p>No. Each wave changes in timing, tone and stereo position. The original drum recordings never play back in the player.</p>
+        </details>
+        <details>
+          <summary>How long can I listen?</summary>
+          <p>Live playback has no time limit while the browser stays active. Some phones pause browser audio when the screen locks. You can save a WAV to play in a music app.</p>
+        </details>
+        <details>
+          <summary>Does Export save what I just heard?</summary>
+          <p>Export creates a new take with your selected sound and intensity. Volume only affects listening. Choose 5, 15, 30, 60 or 120 minutes of stereo audio at 44.1 kHz, 16-bit PCM. <a href="./download-ocean-sounds/#sizes">Check file sizes</a> before a long export.</p>
+        </details>
+        <details>
+          <summary>Can I use the sound in a paid project?</summary>
+          <p>Yes. You can publish and sell your own original creative work without royalties or mandatory credit to Bassimat. Separate rights apply to source recordings, models and other assets. See the <a href="https://github.com/bassimatte/maresono/blob/master/LICENSE">Bassimat Software License v1.1</a> and <a href="https://github.com/bassimatte/maresono/blob/master/MODEL-RIGHTS.md">model and recording terms</a> before redistributing material.</p>
+        </details>
 
         <div class="about-maresono-links">
           <a href="https://github.com/bassimatte/maresono" target="_blank" rel="noopener" data-analytics-destination="source">View source ↗</a>
@@ -1757,13 +1829,19 @@
           modelGrid.appendChild(card);
         });
 
-        // Default to Onda Lunga if available
+        // Guide links select a starting point without playing or exporting audio.
+        const calm = location.hash === '#calma' && models.includes('Calma.npz');
+        if (calm) updateArc(0.15);
         const ondaLunga = models.find(m => m.toLowerCase().includes('onda lunga'));
-        const defaultModel = ondaLunga || models[0];
+        const defaultModel = calm ? 'Calma.npz' : ondaLunga || models[0];
         appliedModel = defaultModel;
         appliedIntensity = Number(intensitySlider.value);
         selectModelCard(defaultModel);
 
+        if (location.hash === '#export') {
+          if (!exportSection.classList.contains('open')) exportToggle.click();
+          exportToggle.scrollIntoView({ block: 'center' });
+        }
         loaded = true;
         setStatus('Ready.');
       } catch (error) {
@@ -1870,8 +1948,10 @@
 
     // --- Export toggle ---
     exportToggle.addEventListener('click', () => {
-      exportToggle.classList.toggle('open');
-      exportSection.classList.toggle('open');
+      const open = exportSection.classList.toggle('open');
+      exportToggle.classList.toggle('open', open);
+      exportToggle.setAttribute('aria-expanded', String(open));
+      exportSection.inert = !open;
     });
 
     intensitySlider.addEventListener('input', updateIntensity);
@@ -1945,8 +2025,9 @@
 
     // 5. Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
-      // Ignore if user is typing in an input
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || supportPanel.contains(e.target)) return;
+      // Leave links, disclosures and form fields to the browser.
+      if (e.target.closest('input, textarea, summary, a') || supportPanel.contains(e.target)) return;
+      if (e.code === 'Space' && e.target.closest('button')) return;
       switch (e.code) {
         case 'Space':
           e.preventDefault();
