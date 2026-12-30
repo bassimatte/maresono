@@ -1,0 +1,11 @@
+# Maresono — ocean wave synthesizer
+
+> Free browser instrument by Matteo Bassi (bassimat). Generate changing ocean waves in the browser. Use the listening guide for a continuous background or export a WAV to arrange in a DAW.
+
+## Official links
+
+- [Play online](https://bassimatte.github.io/maresono/)
+- [download ocean sounds](https://bassimatte.github.io/maresono/download-ocean-sounds/)
+- [ocean sounds for sleep](https://bassimatte.github.io/maresono/ocean-sounds-for-sleep/)
+- [Source and usage terms](https://github.com/bassimatte/maresono)
+- [Other instruments](https://bassimatte.github.io/)
