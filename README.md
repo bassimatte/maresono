@@ -1,6 +1,6 @@
 # MARESONO — The Sound of the Sea
 
-**A free generative ocean-wave synthesizer for a sea that never repeats itself.**
+**A free ocean wave generator for your browser. Listen without a repeating loop or export a fresh stereo WAV from 5 minutes to 2 hours. No account or installation required.**
 
 Maresono creates continuously evolving ocean soundscapes from the spectral character of real handcrafted ocean drums. It synthesizes new waves instead of replaying a fixed recording.
 
@@ -20,6 +20,11 @@ Maresono creates continuously evolving ocean soundscapes from the spectral chara
 1. Open the [web instrument](https://bassimatte.github.io/maresono/). No installation required.
 2. Choose a sound world, such as **Onda Lunga**.
 3. Press **Play**, adjust intensity and volume, or open **Export** to save a WAV.
+
+## Listening and export guides
+
+- [Ocean sounds for sleep](https://bassimatte.github.io/maresono/ocean-sounds-for-sleep/) — compare short Calma and Onda Lunga examples and open the player with the same settings.
+- [Download ocean sounds as WAV](https://bassimatte.github.io/maresono/download-ocean-sounds/) — choose a duration, check storage and export a new 44.1 kHz, 16-bit stereo take.
 
 ## Documentation
 
