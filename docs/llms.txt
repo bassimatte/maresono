@@ -9,3 +9,8 @@
 - [ocean sounds for sleep](https://bassimatte.github.io/maresono/ocean-sounds-for-sleep/)
 - [Source and usage terms](https://github.com/bassimatte/maresono)
 - [Other instruments](https://bassimatte.github.io/)
+
+## Guided exercises
+
+- [Maresono · Browser](https://bassimatte.github.io/guides/maresono/)
+- [Frequently asked questions](https://bassimatte.github.io/guides/maresono/faq/)

@@ -39,3 +39,7 @@ This license does not change rights in source recordings, trained models or sepa
 Created by [Matteo Bassi](https://bassimatte.github.io/) · [Freesound](https://freesound.org/people/bassimat/)
 
 See [model and recording scope](MODEL-RIGHTS.md) for the four sound worlds.
+
+## Listening guides and FAQs
+
+- [Maresono · Browser](https://bassimatte.github.io/guides/maresono/)
