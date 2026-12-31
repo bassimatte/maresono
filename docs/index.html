@@ -914,6 +914,8 @@
       color: var(--accent);
     }
   </style>
+<link rel="stylesheet" href="./reporting.css">
+<script defer src="./error-tracking.js"></script>
 </head>
 <body>
   <main class="shell">
@@ -1086,6 +1088,8 @@
       <p><strong>Features:</strong> Multi-layer envelopes (slow swells modulating individual waves), three-way spectral crossfade (approaching waves are brighter, receding waves are thinner), perceptual corrections for natural warmth, and stateful continuous playback across generated segments.</p>
       <p>The public Maresono website uses <a href="https://umami.is/" target="_blank" rel="noopener" style="color:var(--accent)">Umami</a> for anonymous, aggregate usage statistics. It records playback and export attempts, successful playback, broad listening-duration milestones, completed exports, and coarse failure categories so the project can be improved. Maresono does not send intensity or volume values, filenames, audio, or exact error messages. Analytics is disabled for local installations, repository forks, and the Railway backend.</p>
       <p>The optional support prompt uses a listening and download estimate stored only in this browser.</p>
+      <p>On this site, Sentry receives error categories, app code locations and the version when a problem occurs. Automatic reports exclude audio, settings and raw error messages. Do Not Track or Global Privacy Control turns reporting off.</p>
+      <div id="problemRow" hidden><button type="button" id="problemBtn">Report a problem</button></div>
       <div class="author">Made by <strong>Matteo Bassi</strong></div>
       <p class="related-tools">More tools by Matteo Bassi: <a href="https://bassimatte.github.io/mantice/" target="_blank" rel="noopener" data-related-tool="mantice">Mantice</a> · <a href="https://bassimatte.github.io/glorb/" target="_blank" rel="noopener" data-related-tool="glorb">Glorb</a> · <a href="https://bassimatte.github.io/campana/" target="_blank" rel="noopener" data-related-tool="campana">Campana</a> · <a href="https://bassimatte.github.io/" target="_blank" rel="noopener" data-portfolio-link="about">All projects</a></p>
     </div>
@@ -1624,6 +1628,7 @@
 
       function playbackFailed(error, stage) {
         if (token !== playbackToken) return;
+        window.maresonoErrors?.report('playback', error, { stage, reason: analyticsFailureReason(error) });
         trackUsage('audio_failed', { stage, reason: analyticsFailureReason(error), preset });
         stopPlayback(false, error.message || 'Playback failed.');
         generatingOverlay.style.display = 'none';
@@ -1736,6 +1741,7 @@
 
       function fail(error, stage = 'render') {
         if (exporting !== job) return;
+        window.maresonoErrors?.report('export', error, { stage, format: 'wav', reason: analyticsFailureReason(error) });
         trackUsage('export_failed', { ...exportAnalytics, stage, reason: analyticsFailureReason(error) });
         setStatus(error.message || 'Export failed.');
         finishExport(job);
@@ -1811,6 +1817,7 @@
         modelGrid.innerHTML = '';
 
         if (models.length === 0) {
+          window.maresonoErrors?.report('playback', new Error('Empty model list'), { stage: 'initial' });
           modelGrid.innerHTML = '<span style="color:var(--muted);font-size:0.8rem;">No models found</span>';
           setStatus('No reference models found.');
           return;
@@ -1858,6 +1865,7 @@
         loaded = true;
         setStatus('Ready.');
       } catch (error) {
+        window.maresonoErrors?.report('playback', error, { stage: 'initial', reason: analyticsFailureReason(error) });
         modelGrid.innerHTML = '<span style="color:var(--muted);font-size:0.8rem;">Unable to load</span>';
         setStatus('Unable to load models.');
       } finally {
@@ -2037,7 +2045,7 @@
     // 5. Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
       // Leave links, disclosures and form fields to the browser.
-      if (e.target.closest('input, textarea, summary, a') || supportPanel.contains(e.target)) return;
+      if (e.target.closest('input, textarea, summary, a, dialog') || supportPanel.contains(e.target)) return;
       if (e.code === 'Space' && e.target.closest('button')) return;
       switch (e.code) {
         case 'Space':
@@ -2117,5 +2125,17 @@
       document.addEventListener('click', unlockIOSAudio, { once: true });
     })();
   </script>
+<dialog id="problemDialog" aria-labelledby="problemTitle">
+  <h2 id="problemTitle">Report a problem</h2>
+  <form id="problemForm">
+    <label>What went wrong? What did you expect?
+      <textarea required maxlength="2000" rows="5" autofocus></textarea>
+    </label>
+    <p>Sentry receives your description and the app version. Leave out personal details. No files or screenshots are attached.</p>
+    <button type="submit">Send report</button>
+    <button type="button" class="report-close">Close</button>
+    <p role="status"></p>
+  </form>
+</dialog>
 </body>
 </html>

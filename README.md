@@ -49,3 +49,25 @@ See [model and recording scope](MODEL-RIGHTS.md) for the four sound worlds.
 Use `maresono_listening_reached_30s`, `maresono_listening_reached_2m` and `maresono_listening_reached_5m` for listening by preset. Include older `maresono_listening_reached` events filtered to the matching duration for historical comparisons. Each uninterrupted playback retains its own milestones.
 
 `maresono_portfolio_opened` still counts both links in About. Its constant placement field has been removed. Run `node --test test_umami_payloads.mjs` for offline checks.
+
+## Production error reports
+
+The official GitHub Pages player uses the same Sentry project as Campana.
+Filter by `instrument:maresono` or release `maresono@<commit>`. The Pages build
+supplies the commit. Clear the public browser DSN in
+`docs/error-tracking-config.json` and publish to disable reporting.
+
+Uncaught errors, rejected promises and playback or export failures are
+limited to 12 automatic reports per page load. Only known categories, app
+code locations and release metadata are included. No raw messages, media,
+user settings, tracing or session replay. Do Not Track and Global Privacy
+Control disable reporting. If Sentry loads, About Maresono (the info button) offers
+**Report a problem** for optional written feedback.
+
+To exercise the real SDK without submitting issues, install Playwright for
+Python and Chromium, then run the following from the repository root.
+
+```sh
+curl -fsSLo /tmp/sentry-9.47.0.js https://browser.sentry-cdn.com/9.47.0/bundle.min.js
+python test_error_tracking_browser.py /tmp/sentry-9.47.0.js
+```

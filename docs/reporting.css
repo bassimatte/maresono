@@ -1,0 +1,22 @@
+#problemDialog {
+  background: var(--bg); color: var(--text); border: 1px solid var(--panel-border); border-radius: 14px;
+  margin: auto; padding: 22px; width: min(420px, 92vw); max-height: 90dvh; overflow: auto;
+  box-sizing: border-box; font: inherit; text-align: left;
+}
+#problemDialog::backdrop { background: rgb(0 0 0 / 55%); }
+#problemDialog h2 { font-size: 19px; margin: 0 0 18px; color: inherit; }
+#problemDialog label, #problemDialog p { display: block; font-size: 14px; line-height: 1.5; margin: 12px 0; }
+#problemDialog p:empty { margin: 0; }
+#problemDialog textarea {
+  display: block; width: 100%; margin-top: 8px; padding: 10px; box-sizing: border-box;
+  background: transparent; color: inherit; border: 1px solid var(--muted);
+  border-radius: 8px; resize: vertical; font: inherit; font-size: 16px;
+}
+#problemDialog button, #problemBtn {
+  background: transparent; color: inherit; font: inherit; font-size: 14px; width: auto;
+  border: 1px solid var(--muted); border-radius: 8px; cursor: pointer; padding: 10px 14px;
+}
+#problemDialog button[type=submit] { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+#problemDialog button:disabled { opacity: .6; cursor: wait; }
+#problemDialog button:hover, #problemBtn:hover { border-color: var(--accent); }
+#problemRow[hidden] { display: none; }
