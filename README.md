@@ -52,7 +52,8 @@ Use `maresono_listening_reached_30s`, `maresono_listening_reached_2m` and `mares
 
 ## Production error reports
 
-The official GitHub Pages player uses the same Sentry project as Campana.
+The official GitHub Pages player sends errors and feedback to the dedicated
+`maresono` Sentry project. Earlier reports remain in `campana`.
 Filter by `instrument:maresono` or release `maresono@<commit>`. The Pages build
 supplies the commit. Clear the public browser DSN in
 `docs/error-tracking-config.json` and publish to disable reporting.
