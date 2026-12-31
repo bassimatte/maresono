@@ -1145,9 +1145,7 @@
       related_tool_opened: {
         tool: ['mantice', 'glorb', 'campana'],
       },
-      portfolio_opened: {
-        placement: ['about'],
-      },
+      portfolio_opened: {},
     });
 
     const pendingAnalyticsEvents = [];
@@ -1200,6 +1198,11 @@
         const value = String(properties[key] ?? '');
         if (allowed.includes(value)) props[key] = value;
       });
+      // Only the three allowlisted thresholds can become event suffixes.
+      if (eventName === 'listening_reached' && props.duration) {
+        eventName += '_' + props.duration;
+        delete props.duration;
+      }
       if (!sendAnalyticsEvent(eventName, props) && pendingAnalyticsEvents.length < 20) {
         pendingAnalyticsEvents.push({ eventName, properties: props });
       }
@@ -2026,9 +2029,7 @@
 
     document.querySelectorAll('[data-portfolio-link]').forEach((link) => {
       link.addEventListener('click', () => {
-        trackUsage('portfolio_opened', {
-          placement: link.dataset.portfolioLink,
-        });
+        trackUsage('portfolio_opened');
       });
     });
 

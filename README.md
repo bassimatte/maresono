@@ -43,3 +43,9 @@ See [model and recording scope](MODEL-RIGHTS.md) for the four sound worlds.
 ## Listening guides and FAQs
 
 - [Maresono · Browser](https://bassimatte.github.io/guides/maresono/)
+
+## Umami reporting changes
+
+Use `maresono_listening_reached_30s`, `maresono_listening_reached_2m` and `maresono_listening_reached_5m` for listening by preset. Include older `maresono_listening_reached` events filtered to the matching duration for historical comparisons. Each uninterrupted playback retains its own milestones.
+
+`maresono_portfolio_opened` still counts both links in About. Its constant placement field has been removed. Run `node --test test_umami_payloads.mjs` for offline checks.

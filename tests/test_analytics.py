@@ -108,7 +108,8 @@ class AnalyticsTests(unittest.TestCase):
     def test_about_links_use_dedicated_allowlisted_events(self):
         for html in (self.static_html, self.docs_html):
             self.assertIn("tool: ['mantice', 'glorb', 'campana']", html)
-            self.assertIn("placement: ['about']", html)
+            self.assertIn("portfolio_opened: {}", html)
+            self.assertIn("trackUsage('portfolio_opened');", html)
             self.assertIn("trackUsage('related_tool_opened'", html)
             self.assertIn("trackUsage('portfolio_opened'", html)
 
