@@ -6,9 +6,13 @@
   <title>Download Ocean Sounds as WAV — 5 Minutes to 2 Hours | Maresono</title>
   <meta name="description" content="Create a free stereo WAV of ocean waves in your browser. Choose a sound, compare file sizes and export 5, 15, 30, 60 or 120 minutes without an account.">
   <meta name="author" content="Matteo Bassi">
-  <meta name="theme-color" content="#081426">
+  <meta name="theme-color" content="#080808">
   <link rel="canonical" href="https://bassimatte.github.io/maresono/download-ocean-sounds/">
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="/app/globals.css">
+<link rel="stylesheet" href="/guides/library.css?v=site-header">
+<link rel="stylesheet" href="/public/site-navigation.css?v=portfolio-layout">
+<script src="/public/home-navigation.js?v=site-header" defer></script>
   <link rel="stylesheet" href="../guides.css">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Maresono">
@@ -37,31 +41,59 @@
   <script defer src="../guides.js"></script>
 </head>
 <body>
-  <header>
-    <a class="brand" href="../"><img src="../favicon.svg" width="32" height="32" alt="">MARESONO</a>
-    <a href="../">Open player</a>
-  </header>
-  <main>
-    <p class="kicker">Export guide</p>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header portfolio-header">
+  <a class="wordmark" href="/" aria-label="Matteo Bassi, home">
+    <span class="wordmark-mark">MB</span><span class="wordmark-handle">/ bassimat</span>
+  </a>
+  <nav class="portfolio-desktop-nav" aria-label="Primary navigation">
+    <a href="/#instruments">Browser Instruments</a>
+    <a href="/#officina">VST3 &amp; Max for Live</a>
+    <a href="/#listen">Listen</a>
+    <a href="/#aliseo">Aliseo</a>
+  </nav>
+  <details class="portfolio-mobile-menu">
+    <summary>Menu <span aria-hidden="true"></span></summary>
+    <nav class="portfolio-mobile-nav" aria-label="Primary navigation">
+      <a href="/#instruments">Browser Instruments</a>
+      <a href="/#officina">VST3 &amp; Max for Live</a>
+      <a href="/#listen">Listen</a>
+      <a href="/#aliseo">Aliseo</a>
+    </nav>
+  </details>
+  <div class="language-switcher" aria-label="Language selection">
+    <a href="/maresono/download-ocean-sounds/" hreflang="en" lang="en" aria-label="English" class="active" aria-current="page">EN</a>
+    <i aria-hidden="true">/</i>
+    <a href="/it/" hreflang="it" lang="it" aria-label="Pagina iniziale in italiano" title="Pagina iniziale in italiano">IT</a>
+  </div>
+</header>
+<div class="guide-library">
+<main id="main">
+    <small>Maresono / Export guide</small>
     <h1>Download ocean sounds as WAV</h1>
-    <p class="lead">Choose a sound in Maresono, open Export, select a duration and press Export WAV. Your browser creates a new stereo file for free. You can export without listening for the full duration or creating an account.</p>
-    <a class="action" href="../#export">Open export controls</a>
+    <p class="lead">Choose a sound, open <strong>Export</strong> and select a duration. Press <strong>Export WAV</strong> to save a stereo recording. You can save the file without playing it first or creating an account.</p>
+    <nav aria-label="Maresono">
+      <a class="action button button-primary" href="../#export">Open export controls</a>
+      <a href="../">Open player</a>
+      <a href="/guides/maresono/">Read the guide</a>
+      <a href="/guides/maresono/faq/">FAQ</a>
+    </nav>
 
     <h2>Make your first file</h2>
     <ol>
-      <li>Start with <strong>Onda Lunga</strong> at 0.25 intensity for long rolling swells, or <strong>Calma</strong> at 0.15 for a softer shore. Press Play to audition the sound if you like.</li>
-      <li>Set <strong>Intensity</strong> to shape the waves. The volume slider only changes what you hear while listening. Export uses the selected sound and intensity to generate a fresh take, so the exact sequence of waves will differ.</li>
+      <li>Start with <strong>Onda Lunga</strong> at 0.25 intensity for long rolling swells, or <strong>Calma</strong> at 0.15 for a softer shore. Press <strong>Play</strong> to listen first.</li>
+      <li>Set <strong>Intensity</strong> to shape the waves. The volume slider only affects playback. Each export creates new waves with your chosen sound and intensity.</li>
       <li>Open <strong>Export</strong>. Start with <strong>5m</strong> to check the file on your device. For a two-hour recording, select <strong>120m</strong>.</li>
       <li>Press <strong>Export WAV</strong> once. Keep the tab open until the download starts, then save the file or check your Downloads folder.</li>
     </ol>
-    <figure>
+    <figure class="guide-screenshot">
       <img src="./controls.png" width="466" height="222" alt="Maresono export panel with 5m selected and the Export WAV button below the duration choices">
       <figcaption>The first test file takes about 53 MB of storage.</figcaption>
     </figure>
 
     <h2 id="sizes">How much space do I need?</h2>
     <p>Each download is an uncompressed stereo WAV at 44.1 kHz, 16-bit PCM. The sound and intensity do not change the file size.</p>
-    <table aria-label="Approximate WAV sizes by duration">
+    <table class="playback-modes" aria-label="Approximate WAV sizes by duration">
       <thead><tr><th scope="col">Duration</th><th scope="col">File size</th></tr></thead>
       <tbody>
         <tr><td>5 minutes</td><td>53 MB</td></tr>
@@ -78,12 +110,11 @@
 
     <h2>Can I use the WAV in a film or game?</h2>
     <p>You can use Maresono in your own original creative work, including paid projects. Separate terms apply to the underlying recordings, models and redistribution of raw assets. Read the <a href="https://github.com/bassimatte/maresono/blob/master/LICENSE">software license</a> and <a href="https://github.com/bassimatte/maresono/blob/master/MODEL-RIGHTS.md">recording and model terms</a>.</p>
-    <a class="action" href="../#export">Create a WAV</a>
-    <p class="note">Maresono uses <a href="https://umami.is/">Umami</a> for anonymous page counts on this guide.</p>
-  </main>
-  <footer>
+    <a class="action button button-primary" href="../#export">Create a WAV</a>
     <a href="../ocean-sounds-for-sleep/">Compare gentle waves for sleep</a>
-    <span>By <a href="https://bassimatte.github.io/">Matteo Bassi</a></span>
-  </footer>
+    <p class="note">Maresono uses <a href="https://umami.is/">Umami</a> for anonymous page counts on this guide.</p>
+</main>
+<footer><a href="/">Matteo Bassi</a><a href="/guides/">All guides</a><a href="/officina/">VST3 catalog</a><a href="/support/">Support</a></footer>
+</div>
 </body>
 </html>
