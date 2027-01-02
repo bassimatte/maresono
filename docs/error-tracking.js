@@ -2,7 +2,7 @@
   const origin = 'https://bassimatte.github.io';
   const page = /^\/maresono\/(?:index\.html)?$/;
   if (location.origin !== origin || !page.test(location.pathname) ||
-      ['1', 'yes'].includes(navigator.doNotTrack) || navigator.globalPrivacyControl === true) return;
+      ['1', 'yes'].includes(navigator.doNotTrack) || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) return;
 
   const allowedTags = {
     workflow: ['uncaught', 'rejection', 'playback', 'export'],
@@ -128,6 +128,7 @@
       });
       if (!response.ok) return;
       const { dsn, sha } = await response.json();
+      window.startBassimat?.(sha);
       const publicDsn = /^https:\/\/[a-f0-9]{32}@o[0-9]+\.ingest(?:\.[a-z0-9-]+)?\.sentry\.io\/[0-9]+$/;
       if (!publicDsn.test(dsn) || !/^[a-f0-9]{40}$/.test(sha)) return;
 
